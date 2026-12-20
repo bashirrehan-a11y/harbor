@@ -99,11 +99,22 @@ services:
     image: harbor-app:local
     command: ["node", "src/worker/index.ts"]
     restart: on-failure
-    env_file:
-      - .env.production
+    # The worker gets only sync-relevant variables: database, providers, token
+    # encryption, app URL, and interval. OIDC, LLM, and advisor secrets are not
+    # passed to it.
     environment:
-      # The worker does not use the LLM; the advisor process owns the key.
-      LLM_API_KEY: ""
+      NODE_ENV: production
+      APP_URL: ${APP_URL}
+      DATABASE_URL: ${DATABASE_URL}
+      TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY}
+      PLAID_CLIENT_ID: ${PLAID_CLIENT_ID}
+      PLAID_SECRET: ${PLAID_SECRET}
+      PLAID_ENV: ${PLAID_ENV:-}
+      PLAID_BASE_URL: ${PLAID_BASE_URL:-}
+      SNAPTRADE_CLIENT_ID: ${SNAPTRADE_CLIENT_ID}
+      SNAPTRADE_CONSUMER_KEY: ${SNAPTRADE_CONSUMER_KEY}
+      SNAPTRADE_BASE_URL: ${SNAPTRADE_BASE_URL:-}
+      SYNC_INTERVAL_SECONDS: ${SYNC_INTERVAL_SECONDS:-900}
     depends_on:
       db:
         condition: service_healthy

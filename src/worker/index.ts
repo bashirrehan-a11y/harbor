@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { loadConfig } from "../server/config.ts";
+import { loadWorkerConfig } from "../server/config.ts";
 import { Db } from "../server/db.ts";
 import { HttpPlaidClient } from "../server/plaid/client.ts";
 import { PlaidService, PlaidServiceError } from "../server/plaid/service.ts";
@@ -26,10 +26,7 @@ function isAlreadyRunning(error: unknown): boolean {
 }
 
 async function main(): Promise<void> {
-  const config = loadConfig();
-  if (!config.database.url) {
-    throw new Error("The sync worker requires Postgres via DATABASE_URL. Local PGlite is single-process; use the Sync controls during local development.");
-  }
+  const config = loadWorkerConfig();
   const plaidConfigured = Boolean(config.plaid && config.tokenEncryptionKey);
   const snapTradeConfigured = Boolean(config.snapTrade);
   if (!plaidConfigured && !snapTradeConfigured) {
@@ -37,7 +34,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  const db = await Db.open({ databaseUrl: config.database.url, pgliteDir: config.database.pgliteDir });
+  const db = await Db.open({ databaseUrl: config.databaseUrl, pgliteDir: "" });
   const plaid =
     config.plaid && config.tokenEncryptionKey
       ? new PlaidService({

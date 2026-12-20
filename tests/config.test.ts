@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadAdvisorServiceConfig, loadConfig } from "../src/server/config.ts";
+import { loadAdvisorServiceConfig, loadConfig, loadWorkerConfig } from "../src/server/config.ts";
 
 const base = {
   NODE_ENV: "development",
@@ -264,6 +264,39 @@ test("advisor service config needs only its LLM and advisor settings", () => {
   assert.throws(
     () => loadAdvisorServiceConfig({ ...env, LLM_PROVIDER: "deepseek", ALLOW_OFFICIAL_DEEPSEEK_API: "true" }),
     /official DeepSeek API is not permitted/
+  );
+});
+
+test("worker config needs only database and sync settings", () => {
+  const env = {
+    NODE_ENV: "production",
+    APP_URL: "https://finance.home.arpa",
+    DATABASE_URL: "postgres://harbor:app-password@db:5432/harbor",
+    TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 10).toString("base64"),
+    PLAID_CLIENT_ID: "plaid-client",
+    PLAID_SECRET: "plaid-secret",
+    PLAID_ENV: "production",
+    PLAID_BASE_URL: "",
+    SNAPTRADE_CLIENT_ID: "snaptrade-client",
+    SNAPTRADE_CONSUMER_KEY: "snaptrade-key",
+    SNAPTRADE_BASE_URL: "",
+    SYNC_INTERVAL_SECONDS: "600"
+  };
+  const config = loadWorkerConfig(env);
+  assert.equal(config.databaseUrl, env.DATABASE_URL);
+  assert.equal(config.appUrl, "https://finance.home.arpa");
+  assert.equal(config.plaid?.baseUrl, "https://production.plaid.com");
+  assert.equal(config.snapTrade?.baseUrl, "https://api.snaptrade.com");
+  assert.equal(config.tokenEncryptionKey?.length, 32);
+  assert.equal(config.syncIntervalSeconds, 600);
+
+  assert.throws(
+    () => loadWorkerConfig({ ...env, DATABASE_URL: undefined }),
+    /DATABASE_URL is required for the sync worker/
+  );
+  assert.throws(
+    () => loadWorkerConfig({ ...env, PLAID_SECRET: "" }),
+    /PLAID_CLIENT_ID and PLAID_SECRET must be set together/
   );
 });
 

@@ -16,6 +16,18 @@ export interface AdvisorServiceConfig {
   logLevel: string;
 }
 
+export interface WorkerConfig {
+  nodeEnv: NodeEnv;
+  isProduction: boolean;
+  appName: string;
+  appUrl: string;
+  databaseUrl: string;
+  plaid: AppConfig["plaid"];
+  snapTrade: AppConfig["snapTrade"];
+  tokenEncryptionKey: Buffer | null;
+  syncIntervalSeconds: number;
+}
+
 export interface AppConfig {
   appName: string;
   nodeEnv: NodeEnv;
@@ -148,7 +160,7 @@ function parseLlmConfig(
     }
     const apiKey = trimmed(env.LLM_API_KEY);
     if (!apiKey && !remoteAdvisor) throw new Error("LLM_API_KEY is required for LLM_PROVIDER=deepseek");
-    const baseUrl = parseUrl("LLM_BASE_URL", env.LLM_BASE_URL, "https://api.deepseek.com");
+    const baseUrl = parseUrl("LLM_BASE_URL", trimmed(env.LLM_BASE_URL), "https://api.deepseek.com");
     const thinkingRaw = trimmed(env.LLM_THINKING)?.toLowerCase() ?? "disabled";
     if (thinkingRaw !== "enabled" && thinkingRaw !== "disabled") {
       throw new Error("LLM_THINKING must be enabled or disabled");
@@ -163,7 +175,7 @@ function parseLlmConfig(
       deepseekThinking: thinkingRaw === "enabled"
     };
   } else {
-    const baseUrl = parseUrl("LLM_BASE_URL", env.LLM_BASE_URL, undefined, isProduction);
+    const baseUrl = parseUrl("LLM_BASE_URL", trimmed(env.LLM_BASE_URL), undefined, isProduction);
     const model = trimmed(env.LLM_MODEL);
     if (!model) throw new Error("LLM_MODEL is required for LLM_PROVIDER=openai-compatible");
     const apiKey = trimmed(env.LLM_API_KEY);
@@ -195,6 +207,58 @@ function validateHttpUrlPreserving(name: string, raw: string, requiredHttps = fa
     throw new Error(name + " must use https in production");
   }
   return raw;
+}
+
+function parseProviderSettings(
+  env: Record<string, string | undefined>,
+  isProduction: boolean
+): Pick<AppConfig, "plaid" | "snapTrade" | "tokenEncryptionKey"> {
+  const plaidClientId = trimmed(env.PLAID_CLIENT_ID);
+  const plaidSecret = trimmed(env.PLAID_SECRET);
+  let plaid: AppConfig["plaid"] = null;
+  if (plaidClientId || plaidSecret) {
+    if (!plaidClientId || !plaidSecret) {
+      throw new Error("PLAID_CLIENT_ID and PLAID_SECRET must be set together");
+    }
+    const plaidEnvRaw = (trimmed(env.PLAID_ENV) ?? "sandbox").toLowerCase();
+    if (plaidEnvRaw !== "sandbox" && plaidEnvRaw !== "production") {
+      throw new Error("PLAID_ENV must be sandbox or production");
+    }
+    if (isProduction && plaidEnvRaw !== "production") {
+      throw new Error("PLAID_ENV must be production when NODE_ENV=production");
+    }
+    const defaultPlaidBaseUrl = plaidEnvRaw === "production" ? "https://production.plaid.com" : "https://sandbox.plaid.com";
+    plaid = {
+      clientId: plaidClientId,
+      secret: plaidSecret,
+      environment: plaidEnvRaw,
+      baseUrl: parseUrl("PLAID_BASE_URL", trimmed(env.PLAID_BASE_URL), defaultPlaidBaseUrl, isProduction)
+    };
+  }
+
+  const snapTradeClientId = trimmed(env.SNAPTRADE_CLIENT_ID);
+  const snapTradeConsumerKey = trimmed(env.SNAPTRADE_CONSUMER_KEY);
+  let snapTrade: AppConfig["snapTrade"] = null;
+  if (snapTradeClientId || snapTradeConsumerKey) {
+    if (!snapTradeClientId || !snapTradeConsumerKey) {
+      throw new Error("SNAPTRADE_CLIENT_ID and SNAPTRADE_CONSUMER_KEY must be set together");
+    }
+    snapTrade = {
+      clientId: snapTradeClientId,
+      consumerKey: snapTradeConsumerKey,
+      baseUrl: parseUrl("SNAPTRADE_BASE_URL", trimmed(env.SNAPTRADE_BASE_URL), "https://api.snaptrade.com", isProduction)
+    };
+  }
+
+  const tokenKeyRaw = trimmed(env.TOKEN_ENCRYPTION_KEY);
+  const tokenEncryptionKey = tokenKeyRaw ? parseTokenEncryptionKey(tokenKeyRaw) : null;
+  if (isProduction && !tokenEncryptionKey) {
+    throw new Error("TOKEN_ENCRYPTION_KEY is required in production");
+  }
+  if (plaid && !tokenEncryptionKey) {
+    throw new Error("TOKEN_ENCRYPTION_KEY is required when Plaid is configured");
+  }
+  return { plaid, snapTrade, tokenEncryptionKey };
 }
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): AppConfig {
@@ -282,51 +346,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     throw new Error("ADVISOR_DATABASE_URL is required when ADVISOR_SERVICE_URL is set");
   }
 
-  const plaidClientId = trimmed(env.PLAID_CLIENT_ID);
-  const plaidSecret = trimmed(env.PLAID_SECRET);
-  let plaid: AppConfig["plaid"] = null;
-  if (plaidClientId || plaidSecret) {
-    if (!plaidClientId || !plaidSecret) {
-      throw new Error("PLAID_CLIENT_ID and PLAID_SECRET must be set together");
-    }
-    const plaidEnvRaw = (trimmed(env.PLAID_ENV) ?? "sandbox").toLowerCase();
-    if (plaidEnvRaw !== "sandbox" && plaidEnvRaw !== "production") {
-      throw new Error("PLAID_ENV must be sandbox or production");
-    }
-    if (isProduction && plaidEnvRaw !== "production") {
-      throw new Error("PLAID_ENV must be production when NODE_ENV=production");
-    }
-    const defaultPlaidBaseUrl = plaidEnvRaw === "production" ? "https://production.plaid.com" : "https://sandbox.plaid.com";
-    plaid = {
-      clientId: plaidClientId,
-      secret: plaidSecret,
-      environment: plaidEnvRaw,
-      baseUrl: parseUrl("PLAID_BASE_URL", env.PLAID_BASE_URL, defaultPlaidBaseUrl, isProduction)
-    };
-  }
-
-  const snapTradeClientId = trimmed(env.SNAPTRADE_CLIENT_ID);
-  const snapTradeConsumerKey = trimmed(env.SNAPTRADE_CONSUMER_KEY);
-  let snapTrade: AppConfig["snapTrade"] = null;
-  if (snapTradeClientId || snapTradeConsumerKey) {
-    if (!snapTradeClientId || !snapTradeConsumerKey) {
-      throw new Error("SNAPTRADE_CLIENT_ID and SNAPTRADE_CONSUMER_KEY must be set together");
-    }
-    snapTrade = {
-      clientId: snapTradeClientId,
-      consumerKey: snapTradeConsumerKey,
-      baseUrl: parseUrl("SNAPTRADE_BASE_URL", env.SNAPTRADE_BASE_URL, "https://api.snaptrade.com", isProduction)
-    };
-  }
-
-  const tokenKeyRaw = trimmed(env.TOKEN_ENCRYPTION_KEY);
-  const tokenEncryptionKey = tokenKeyRaw ? parseTokenEncryptionKey(tokenKeyRaw) : null;
-  if (isProduction && !tokenEncryptionKey) {
-    throw new Error("TOKEN_ENCRYPTION_KEY is required in production");
-  }
-  if (plaid && !tokenEncryptionKey) {
-    throw new Error("TOKEN_ENCRYPTION_KEY is required when Plaid is configured");
-  }
+  const { plaid, snapTrade, tokenEncryptionKey } = parseProviderSettings(env, isProduction);
   if (isProduction && !advisorServiceUrl) {
     throw new Error("ADVISOR_SERVICE_URL is required in production so the advisor runs in a separate, read-only process");
   }
@@ -391,6 +411,32 @@ export function loadAdvisorServiceConfig(env: Record<string, string | undefined>
     databaseUrl,
     llm: parseLlmConfig(env, isProduction, false),
     logLevel: trimmed(env.LOG_LEVEL) ?? "info"
+  };
+}
+
+export function loadWorkerConfig(env: Record<string, string | undefined> = process.env): WorkerConfig {
+  const nodeEnvRaw = trimmed(env.NODE_ENV) ?? "development";
+  if (nodeEnvRaw !== "development" && nodeEnvRaw !== "test" && nodeEnvRaw !== "production") {
+    throw new Error("NODE_ENV must be development, test, or production");
+  }
+  const nodeEnv = nodeEnvRaw as NodeEnv;
+  const isProduction = nodeEnv === "production";
+  const databaseUrl = trimmed(env.DATABASE_URL);
+  if (!databaseUrl) {
+    throw new Error("DATABASE_URL is required for the sync worker. Local PGlite is single-process; use the manual Sync controls.");
+  }
+  const appUrl = parseUrl("APP_URL", env.APP_URL, isProduction ? undefined : "http://localhost:5173", isProduction);
+  const { plaid, snapTrade, tokenEncryptionKey } = parseProviderSettings(env, isProduction);
+  return {
+    nodeEnv,
+    isProduction,
+    appName: "Harbor",
+    appUrl,
+    databaseUrl,
+    plaid,
+    snapTrade,
+    tokenEncryptionKey,
+    syncIntervalSeconds: parseInteger("SYNC_INTERVAL_SECONDS", env.SYNC_INTERVAL_SECONDS, 900, 30, 86400)
   };
 }
 
