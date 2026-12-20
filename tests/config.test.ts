@@ -134,23 +134,17 @@ test("production requires a separate, read-only advisor service", () => {
     () => loadConfig({ ...prod, ADVISOR_SERVICE_URL: "http://advisor:8788", ADVISOR_INTERNAL_TOKEN: "too-short" }),
     /ADVISOR_INTERNAL_TOKEN must be at least 24 characters/
   );
-  assert.throws(
-    () =>
-      loadConfig({
-        ...prod,
-        ADVISOR_SERVICE_URL: "http://advisor:8788",
-        ADVISOR_INTERNAL_TOKEN: "0123456789abcdef0123456789abcdef"
-      }),
-    /ADVISOR_DATABASE_URL is required when ADVISOR_SERVICE_URL is set/
-  );
+  // The API itself does not need the advisor database password/URL; those are
+  // for the advisor service and the Compose database initialization.
   const config = loadConfig({
     ...prod,
     ADVISOR_SERVICE_URL: "http://advisor:8788",
     ADVISOR_INTERNAL_TOKEN: "0123456789abcdef0123456789abcdef",
-    ADVISOR_DATABASE_URL: "postgres://harbor_advisor:advisorpass@db:5432/harbor",
     ADVISOR_HOST: "0.0.0.0",
     ADVISOR_PORT: "8788"
   });
+  assert.equal(config.advisorService.url, "http://advisor:8788");
+  assert.equal(config.advisorService.databaseUrl, null);
   assert.equal(config.advisorService.host, "0.0.0.0");
   assert.equal(config.advisorService.port, 8788);
 });

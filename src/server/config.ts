@@ -342,16 +342,10 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   if (advisorInternalToken && advisorInternalToken.length < 24) {
     throw new Error("ADVISOR_INTERNAL_TOKEN must be at least 24 characters");
   }
-  if (advisorServiceUrl && !advisorDatabaseUrl) {
-    throw new Error("ADVISOR_DATABASE_URL is required when ADVISOR_SERVICE_URL is set");
-  }
 
   const { plaid, snapTrade, tokenEncryptionKey } = parseProviderSettings(env, isProduction);
   if (isProduction && !advisorServiceUrl) {
     throw new Error("ADVISOR_SERVICE_URL is required in production so the advisor runs in a separate, read-only process");
-  }
-  if (isProduction && !advisorDatabaseUrl) {
-    throw new Error("ADVISOR_DATABASE_URL is required in production");
   }
 
   return {

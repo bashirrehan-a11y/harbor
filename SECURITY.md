@@ -33,7 +33,7 @@ See [docs/READ_ONLY.md](docs/READ_ONLY.md), [docs/THREAT_MODEL.md](docs/THREAT_M
 
 - Plaid/SnapTrade connectors, encryption, sync worker, and UI are mock-tested but not yet verified with live provider credentials; live Hosted Link, provider revocation, and real sync responses remain unverified.
 - Plaid Liabilities and investment transactions, SnapTrade deposit accounts/transactions, and derivative positions are not imported.
-- The advisor container's environment is narrowed to its required settings, and the worker receives only sync-relevant secrets. Compose blanks `LLM_API_KEY` for the API so only the advisor receives it. The API still loads the rest of `.env.production` and receives some values it does not use; splitting the API environment is pending.
+- Service environments are separated: the advisor receives only its required settings, the worker receives only sync-relevant secrets, and the API does not receive the LLM key or the admin/advisor database passwords. The database container alone receives role-init passwords.
 - The Docker/Caddy deployment (including the advisor service and worker), the actual Postgres advisor role, and the live OIDC provider flow have not been exercised on the target Debian host.
 - No committed automated browser E2E tests or third-party penetration test. A manual headless-Chrome smoke check of the built UI, including mocked configured provider states, was run; automated coverage is still a gap.
 

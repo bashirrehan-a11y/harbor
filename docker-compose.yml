@@ -37,6 +37,10 @@ services:
       API_PORT: "8787"
       # The advisor process owns the LLM key; the API only needs provider/model metadata.
       LLM_API_KEY: ""
+      # The DB container needs these to initialize roles; the API does not.
+      POSTGRES_PASSWORD: ""
+      ADVISOR_DB_PASSWORD: ""
+      ADVISOR_DATABASE_URL: ""
     depends_on:
       db:
         condition: service_healthy

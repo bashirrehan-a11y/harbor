@@ -21,7 +21,7 @@ This is the operator guide for the read-only connections. It does not contain re
    Put it in `TOKEN_ENCRYPTION_KEY`. Store a separate protected copy: it decrypts Plaid access tokens and Hosted Link state. If it is lost, existing Plaid connections must be relinked.
 3. Put provider credentials in the server environment only. Local development uses the ignored `.env`; production uses the ignored `.env.production` with appropriate file permissions. Restart the API and worker after changing configuration.
 4. Keep the production app URL HTTPS (for example `https://finance.home.arpa`). The browser and the app/worker must be able to reach the providers' HTTPS endpoints.
-5. Production also requires the separate advisor process and read-only Postgres role from [DEPLOYMENT.md](DEPLOYMENT.md); the app refuses to start in production without `ADVISOR_SERVICE_URL`, `ADVISOR_INTERNAL_TOKEN`, and `ADVISOR_DATABASE_URL`. Configure those before the first production start.
+5. Production also requires the separate advisor process and read-only Postgres role from [DEPLOYMENT.md](DEPLOYMENT.md); the API refuses to start in production without `ADVISOR_SERVICE_URL` and `ADVISOR_INTERNAL_TOKEN`, and the advisor service requires `ADVISOR_DATABASE_URL`. Configure those before the first production start.
 
 ### Environment summary
 
