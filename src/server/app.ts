@@ -88,13 +88,24 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     return payload;
   });
 
-  app.get("/api/health", async () => ({
-    status: "ok",
-    service: config.appName,
-    time: new Date().toISOString(),
-    database: db.driver,
-    advisorMode: config.advisorService.url ? "remote" : "in-process"
-  }));
+  app.get("/api/health", async (request, reply) => {
+    const base = {
+      service: config.appName,
+      time: new Date().toISOString(),
+      database: db.driver,
+      advisorMode: config.advisorService.url ? "remote" : "in-process"
+    };
+    try {
+      await db.query("SELECT 1");
+      return { status: "ok", ...base };
+    } catch (error) {
+      request.log.error(
+        { code: error instanceof Error ? (error as NodeJS.ErrnoException).code : undefined },
+        "Health check database probe failed"
+      );
+      return reply.code(503).send({ status: "unavailable", ...base });
+    }
+  });
 
   registerAuthRoutes(app, db, config);
   registerFinanceRoutes(app, db, config);

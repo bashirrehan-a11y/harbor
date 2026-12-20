@@ -142,7 +142,7 @@ docker compose --env-file .env.production ps
 docker compose --env-file .env.production logs -f app
 ```
 
-The app runs migrations on startup. Check `/api/health` from inside the app container and then through Caddy. The Caddy port is published only on `HARBOR_LAN_IP`.
+The app runs migrations on startup. Check `/api/health` from inside the app container and then through Caddy; it probes Postgres with `SELECT 1` and returns 503 if the database is unavailable. The advisor's `/health` does the same. The Caddy port is published only on `HARBOR_LAN_IP`.
 
 Check that the advisor service and worker started:
 ```bash

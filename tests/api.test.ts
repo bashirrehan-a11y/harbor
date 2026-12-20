@@ -8,6 +8,33 @@ function bodyOf<T>(response: { payload: string }): T {
   return JSON.parse(response.payload) as T;
 }
 
+test("API health reports unavailable when its database probe fails", async () => {
+  const config = loadConfig({
+    NODE_ENV: "test",
+    APP_URL: "http://localhost:5173",
+    API_PORT: "8787",
+    AUTH_MODE: "dev",
+    LLM_PROVIDER: "offline"
+  });
+  const db = await openTestDb();
+  const app = await buildApp({ db, config, staticDir: null });
+  const originalQuery = db.query;
+  db.query = (async () => {
+    throw new Error("postgres://db-user:secret-password@db/harbor is unreachable");
+  }) as typeof db.query;
+  try {
+    const health = await app.inject({ method: "GET", url: "/api/health" });
+    assert.equal(health.statusCode, 503);
+    assert.equal(bodyOf<{ status: string }>(health).status, "unavailable");
+    assert.ok(!health.payload.includes("secret-password"));
+    assert.ok(!health.payload.includes("postgres://"));
+  } finally {
+    db.query = originalQuery;
+    await app.close();
+    await db.close();
+  }
+});
+
 test("authenticated manual-import and advisor flow works end to end", async () => {
   const config = loadConfig({
     NODE_ENV: "test",

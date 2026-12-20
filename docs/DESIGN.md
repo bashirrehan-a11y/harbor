@@ -50,7 +50,7 @@ Local development runs the advisor loop in the same Node process on PGlite. The 
 ## Components
 
 - **Web** (`web/`): React + Vite, React Router, TanStack Query, Recharts. No external fonts, analytics, or third-party scripts.
-- **Server** (`src/server/`): Fastify. OIDC/dev authentication, session cookies, CSRF/origin checks, security headers, finance reads, manual account creation, CSV import, audit, advisor API, provider linking routes, static UI serving.
+- **Server** (`src/server/`): Fastify. OIDC/dev authentication, session cookies, CSRF/origin checks, security headers, DB-aware health check, finance reads, manual account creation, CSV import, audit, advisor API, provider linking routes, static UI serving.
 - **Providers** (`src/server/plaid/`, `src/server/snaptrade/`): direct read-only HTTP clients, OAuth/read-type gates, encrypted Plaid token storage, and normalized sync into the shared tables.
 - **Sync worker** (`src/worker/`): Postgres-only process that periodically syncs Plaid and SnapTrade connections using database sync leases. Compose runs it as a separate service.
 - **Analytics** (`src/core/analytics.ts`): pure query/aggregation code using the `advisor_*` views. All amounts exposed to the app and tools are USD numbers; the database stores integer cents.

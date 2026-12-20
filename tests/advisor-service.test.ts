@@ -5,6 +5,7 @@ import { buildApp } from "../src/server/app.ts";
 import { openTestDb } from "./helpers.ts";
 import { buildAdvisorService } from "../src/advisorService/app.ts";
 import type { AdvisorRunResult } from "../src/advisor/agent.ts";
+import type { QueryExecutor } from "../src/server/db.ts";
 
 const TOKEN = "0123456789abcdef0123456789abcdef";
 
@@ -53,6 +54,26 @@ test("advisor service requires its bearer token and runs read-only tools", async
   } finally {
     await app.close();
     await db.close();
+  }
+});
+
+test("advisor service reports unavailable when its database probe fails", async () => {
+  const failingDb = {
+    query: async () => {
+      throw new Error("postgres://db-user:secret-password@db/harbor is unreachable");
+    },
+    exec: async () => undefined
+  } as unknown as QueryExecutor;
+  const app = buildAdvisorService({ db: failingDb, llm: offlineLlm(), token: TOKEN, logger: false });
+  try {
+    const health = await app.inject({ method: "GET", url: "/health" });
+    assert.equal(health.statusCode, 503);
+    const body = bodyOf<{ status: string; service: string }>(health);
+    assert.equal(body.status, "unavailable");
+    assert.equal(body.service, "harbor-advisor");
+    assert.ok(!health.payload.includes("secret-password"));
+  } finally {
+    await app.close();
   }
 });
 

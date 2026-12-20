@@ -45,7 +45,18 @@ export function buildAdvisorService(options: AdvisorServiceOptions): FastifyInst
     bodyLimit: options.bodyLimit ?? 750_000
   });
 
-  app.get("/health", async () => ({ status: "ok", service: "harbor-advisor" }));
+  app.get("/health", async (_request, reply) => {
+    try {
+      await options.db.query("SELECT 1");
+      return { status: "ok", service: "harbor-advisor" };
+    } catch (error) {
+      app.log.error(
+        { code: error instanceof Error ? (error as NodeJS.ErrnoException).code : undefined },
+        "Advisor health check database probe failed"
+      );
+      return reply.code(503).send({ status: "unavailable", service: "harbor-advisor" });
+    }
+  });
 
   app.post("/run", async (request, reply) => {
     if (!tokenMatches(request.headers.authorization, options.token)) {
