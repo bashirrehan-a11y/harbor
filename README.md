@@ -2,14 +2,14 @@
 
 **Private, read-only personal finance cockpit and advisor.** Harbor runs on your own network, reads the accounts you choose, explains what it sees, and never moves money.
 
-> Status: working local MVP with read-only Plaid and SnapTrade connectors, encrypted provider-token storage, a sync worker, and a separate read-only advisor service for production. Live provider credentials, live LLM/OIDC verification, and the Debian deployment still need real-environment validation. See [Current status](#current-status).
+> Status: working local MVP with read-only Plaid and SnapTrade connectors, encrypted provider-token storage, a sync worker, and a separate read-only advisor service for production. The code is in a private GitHub repository, and CI runs typecheck, tests, and the web build. Live provider credentials, live LLM/OIDC verification, and the Debian deployment still need real-environment validation. See [Current status](#current-status).
 
 ## What this is
 
 - A LAN-only web app for a single household.
 - A clear dashboard for net worth, cash flow, spending, goals, and holdings.
 - A read-only advisor that can inspect financial data through a fixed set of tools. It cannot transfer money, pay bills, trade, or change an account.
-- A private GitHub repo: the live configuration, database, and credentials never leave your network.
+- A private GitHub repository ([bashirrehan-a11y/harbor](https://github.com/bashirrehan-a11y/harbor)): the live configuration, database, and credentials never leave your network.
 
 Reading this design with the money in mind:
 
@@ -78,7 +78,8 @@ Synthetic demo data only.
 - **Advisor isolation**: production requires the advisor to run as a separate process (`src/advisorService/`) using a Postgres role with `default_transaction_read_only = on` and SELECT only on the `advisor_*` views. The API calls it with an internal bearer token; Compose creates the role on first database initialization and includes the advisor service. Local PGlite development keeps the in-process fallback. Tests verify the role grants and run the overview tools while acting as that role.
 - **Least-privilege service environments**: Compose gives the advisor only LLM and advisor settings, the worker only database/provider/token-encryption/sync settings, and the API its required application settings. In the API container, `LLM_API_KEY`, `POSTGRES_PASSWORD`, `ADVISOR_DB_PASSWORD`, and `ADVISOR_DATABASE_URL` are blanked; the database container alone receives the role-initialization passwords.
 - **Database-aware health checks**: the API's `/api/health` and the advisor's `/health` probe their database with `SELECT 1` and return 503 (without leaking connection details) when it is unavailable; Compose uses these endpoints for container healthchecks.
-- **Ops assets prepared**: multi-stage Dockerfile, Docker Compose (Postgres + app + advisor + worker + Caddy), advisor role bootstrap SQL, Caddyfile with internal TLS, production env example, deployment runbook, provider setup guide, and a GitHub Actions CI workflow (typecheck, tests, web build; no secrets).
+- **Private source control and CI**: code is checked in on `main` at [bashirrehan-a11y/harbor](https://github.com/bashirrehan-a11y/harbor), which is private. GitHub Actions runs typecheck, the 48-test suite, and the web build on push/PR with no secrets; the initial run for the main push passed.
+- **Ops assets prepared**: multi-stage Dockerfile, Docker Compose (Postgres + app + advisor + worker + Caddy), advisor role bootstrap SQL, Caddyfile with internal TLS, production env example, deployment runbook, and provider setup guide.
 
 ### Not yet implemented / needs the next milestone
 
