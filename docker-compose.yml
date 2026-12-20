@@ -35,6 +35,8 @@ services:
       NODE_ENV: production
       API_HOST: 0.0.0.0
       API_PORT: "8787"
+      # The advisor process owns the LLM key; the API only needs provider/model metadata.
+      LLM_API_KEY: ""
     depends_on:
       db:
         condition: service_healthy
@@ -99,6 +101,9 @@ services:
     restart: on-failure
     env_file:
       - .env.production
+    environment:
+      # The worker does not use the LLM; the advisor process owns the key.
+      LLM_API_KEY: ""
     depends_on:
       db:
         condition: service_healthy

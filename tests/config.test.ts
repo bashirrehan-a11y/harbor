@@ -82,6 +82,34 @@ test("US-hosted OpenAI-compatible provider is the production live path", () => {
   assert.equal(config.advisorService.host, "127.0.0.1");
 });
 
+test("remote advisor mode lets the API omit the LLM API key", () => {
+  const env = {
+    NODE_ENV: "production",
+    APP_URL: "https://finance.home.arpa",
+    AUTH_MODE: "oidc",
+    ALLOWED_EMAIL: "owner@example.com",
+    OIDC_ISSUER: "https://id.example.com",
+    OIDC_CLIENT_ID: "harbor",
+    OIDC_CLIENT_SECRET: "secret",
+    LLM_PROVIDER: "openai-compatible",
+    LLM_BASE_URL: "https://us-host.example/v1",
+    LLM_MODEL: "deepseek-test-model",
+    LLM_PROVIDER_LABEL: "DeepSeek (US zero-retention host)",
+    TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 9).toString("base64"),
+    ADVISOR_SERVICE_URL: "http://advisor:8788",
+    ADVISOR_INTERNAL_TOKEN: "0123456789abcdef0123456789abcdef",
+    ADVISOR_DATABASE_URL: "postgres://harbor_advisor:advisorpass@db:5432/harbor"
+  };
+  const config = loadConfig(env);
+  assert.equal(config.llm.provider, "openai-compatible");
+  assert.equal(config.llm.mode, "live");
+  assert.equal(config.llm.apiKey, null);
+  assert.throws(
+    () => loadConfig({ ...env, ADVISOR_SERVICE_URL: undefined }),
+    /LLM_API_KEY is required for LLM_PROVIDER=openai-compatible/
+  );
+});
+
 test("production requires a separate, read-only advisor service", () => {
   const prod = {
     NODE_ENV: "production",

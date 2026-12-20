@@ -113,7 +113,11 @@ function parseUrl(name: string, value: string | undefined, fallback?: string, re
   return url.toString().replace(/\/$/, "");
 }
 
-function parseLlmConfig(env: Record<string, string | undefined>, isProduction: boolean): AppConfig["llm"] {
+function parseLlmConfig(
+  env: Record<string, string | undefined>,
+  isProduction: boolean,
+  remoteAdvisor: boolean
+): AppConfig["llm"] {
   const llmProviderRaw = trimmed(env.LLM_PROVIDER) ?? "offline";
   if (llmProviderRaw !== "offline" && llmProviderRaw !== "deepseek" && llmProviderRaw !== "openai-compatible") {
     throw new Error("LLM_PROVIDER must be offline, deepseek, or openai-compatible");
@@ -143,7 +147,7 @@ function parseLlmConfig(env: Record<string, string | undefined>, isProduction: b
       );
     }
     const apiKey = trimmed(env.LLM_API_KEY);
-    if (!apiKey) throw new Error("LLM_API_KEY is required for LLM_PROVIDER=deepseek");
+    if (!apiKey && !remoteAdvisor) throw new Error("LLM_API_KEY is required for LLM_PROVIDER=deepseek");
     const baseUrl = parseUrl("LLM_BASE_URL", env.LLM_BASE_URL, "https://api.deepseek.com");
     const thinkingRaw = trimmed(env.LLM_THINKING)?.toLowerCase() ?? "disabled";
     if (thinkingRaw !== "enabled" && thinkingRaw !== "disabled") {
@@ -154,7 +158,7 @@ function parseLlmConfig(env: Record<string, string | undefined>, isProduction: b
       label: "DeepSeek (official API)",
       model: trimmed(env.LLM_MODEL) ?? "deepseek-flash",
       baseUrl,
-      apiKey,
+      apiKey: apiKey ?? null,
       mode: "live",
       deepseekThinking: thinkingRaw === "enabled"
     };
@@ -163,13 +167,13 @@ function parseLlmConfig(env: Record<string, string | undefined>, isProduction: b
     const model = trimmed(env.LLM_MODEL);
     if (!model) throw new Error("LLM_MODEL is required for LLM_PROVIDER=openai-compatible");
     const apiKey = trimmed(env.LLM_API_KEY);
-    if (!apiKey) throw new Error("LLM_API_KEY is required for LLM_PROVIDER=openai-compatible");
+    if (!apiKey && !remoteAdvisor) throw new Error("LLM_API_KEY is required for LLM_PROVIDER=openai-compatible");
     llm = {
       provider: "openai-compatible",
       label: trimmed(env.LLM_PROVIDER_LABEL) ?? "DeepSeek (zero-retention host)",
       model,
       baseUrl,
-      apiKey,
+      apiKey: apiKey ?? null,
       mode: "live",
       deepseekThinking: null
     };
@@ -235,7 +239,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   const pgliteDir = trimmed(env.PGLITE_DIR) ?? ".data/pglite";
   const migrationsDir = trimmed(env.MIGRATIONS_DIR) ?? "migrations";
 
-  const llm = parseLlmConfig(env, isProduction);
+  const llm = parseLlmConfig(env, isProduction, Boolean(trimmed(env.ADVISOR_SERVICE_URL)));
 
   const advisorServiceUrlRaw = trimmed(env.ADVISOR_SERVICE_URL) ?? null;
   const advisorServiceUrl = advisorServiceUrlRaw
@@ -362,7 +366,7 @@ export function loadAdvisorServiceConfig(env: Record<string, string | undefined>
     port: parseInteger("ADVISOR_PORT", env.ADVISOR_PORT, 8788, 1, 65535),
     token,
     databaseUrl,
-    llm: parseLlmConfig(env, isProduction),
+    llm: parseLlmConfig(env, isProduction, false),
     logLevel: trimmed(env.LOG_LEVEL) ?? "info"
   };
 }
