@@ -1,0 +1,142 @@
+name: harbor
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      ADVISOR_DB_PASSWORD: ${ADVISOR_DB_PASSWORD}
+    volumes:
+      - harbor_db:/var/lib/postgresql/data
+      - ./infra/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal
+    shm_size: 128mb
+    security_opt:
+      - no-new-privileges:true
+
+  app:
+    image: harbor-app:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    environment:
+      NODE_ENV: production
+      API_HOST: 0.0.0.0
+      API_PORT: "8787"
+    depends_on:
+      db:
+        condition: service_healthy
+      advisor:
+        condition: service_healthy
+    expose:
+      - "8787"
+    networks:
+      - internal
+      - edge
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  advisor:
+    image: harbor-app:local
+    command: ["node", "src/advisorService/index.ts"]
+    restart: unless-stopped
+    # Only the variables this process needs are passed. Provider credentials,
+    # the app database URL, OIDC secrets, and TOKEN_ENCRYPTION_KEY are not in its
+    # environment. Values are interpolated from .env.production by Compose.
+    environment:
+      NODE_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      ADVISOR_HOST: 0.0.0.0
+      ADVISOR_PORT: "8788"
+      ADVISOR_INTERNAL_TOKEN: ${ADVISOR_INTERNAL_TOKEN}
+      ADVISOR_DATABASE_URL: ${ADVISOR_DATABASE_URL}
+      LLM_PROVIDER: ${LLM_PROVIDER}
+      LLM_BASE_URL: ${LLM_BASE_URL}
+      LLM_MODEL: ${LLM_MODEL}
+      LLM_API_KEY: ${LLM_API_KEY}
+      LLM_PROVIDER_LABEL: ${LLM_PROVIDER_LABEL}
+      LLM_THINKING: ${LLM_THINKING:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - internal
+      - edge
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8788/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  worker:
+    image: harbor-app:local
+    command: ["node", "src/worker/index.ts"]
+    restart: on-failure
+    env_file:
+      - .env.production
+    depends_on:
+      db:
+        condition: service_healthy
+      app:
+        condition: service_healthy
+    networks:
+      - internal
+      - edge
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      HARBOR_HOSTNAME: ${HARBOR_HOSTNAME}
+    ports:
+      - "${HARBOR_LAN_IP}:443:443"
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+      - harbor_caddy_data:/data
+      - harbor_caddy_config:/config
+    networks:
+      - edge
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  harbor_db:
+  harbor_caddy_data:
+  harbor_caddy_config:
+
+networks:
+  internal:
+    internal: true
+  edge:

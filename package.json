@@ -1,0 +1,55 @@
+{
+  "name": "harbor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Private, LAN-only personal finance advisor",
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c cyan,green \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "node --watch src/server/index.ts",
+    "dev:web": "vite --config web/vite.config.ts",
+    "build": "npm run build:web",
+    "build:web": "vite build --config web/vite.config.ts",
+    "start": "node src/server/index.ts",
+    "seed:demo": "node src/server/seedCli.ts",
+    "test": "node --test --test-isolation=none tests/analytics.test.ts tests/csv.test.ts tests/advisor.test.ts tests/advisor-service.test.ts tests/advisor-role.test.ts tests/config.test.ts tests/api.test.ts tests/secrets.test.ts tests/plaid.test.ts tests/snaptrade.test.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit",
+    "check": "npm run typecheck && npm run test && npm run build:web",
+    "worker": "node src/worker/index.ts"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@fastify/cookie": "^11.1.6",
+    "@fastify/helmet": "^13.2.1",
+    "@fastify/rate-limit": "^11.3.0",
+    "@fastify/static": "^11.0.0",
+    "@tanstack/react-query": "^5.108.9",
+    "csv-parse": "^7.0.3",
+    "dotenv": "^18.0.10",
+    "fastify": "^5.12.10",
+    "lucide-react": "^1.94.0",
+    "openid-client": "^6.9.1",
+    "pg": "^8.23.1",
+    "plaid": "^53.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "react-router-dom": "^7.18.8",
+    "recharts": "^3.11.3",
+    "remark-gfm": "^4.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
