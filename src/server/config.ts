@@ -181,6 +181,22 @@ function parseLlmConfig(
   return llm;
 }
 
+function validateHttpUrlPreserving(name: string, raw: string, requiredHttps = false): string {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error(name + " must be a valid URL");
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    throw new Error(name + " must use http or https");
+  }
+  if (requiredHttps && url.protocol !== "https:") {
+    throw new Error(name + " must use https in production");
+  }
+  return raw;
+}
+
 export function loadConfig(env: Record<string, string | undefined> = process.env): AppConfig {
   const nodeEnvRaw = trimmed(env.NODE_ENV) ?? "development";
   if (nodeEnvRaw !== "development" && nodeEnvRaw !== "test" && nodeEnvRaw !== "production") {
@@ -215,13 +231,20 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
 
   let oidc: AppConfig["oidc"] = null;
   if (authMode === "oidc") {
-    const issuer = trimmed(env.OIDC_ISSUER);
+    const issuerRaw = trimmed(env.OIDC_ISSUER);
     const clientId = trimmed(env.OIDC_CLIENT_ID);
     const clientSecret = trimmed(env.OIDC_CLIENT_SECRET);
-    if (!issuer || !clientId || !clientSecret) {
+    if (!issuerRaw || !clientId || !clientSecret) {
       throw new Error("OIDC_ISSUER, OIDC_CLIENT_ID, and OIDC_CLIENT_SECRET are required for AUTH_MODE=oidc");
     }
-    const redirectUri = trimmed(env.OIDC_REDIRECT_URI) ?? appUrl + "/api/auth/callback";
+    // OIDC compares the issuer string exactly, so validate the URL without
+    // normalizing away a meaningful trailing slash.
+    const issuer = validateHttpUrlPreserving("OIDC_ISSUER", issuerRaw, isProduction);
+    const redirectUri = validateHttpUrlPreserving(
+      "OIDC_REDIRECT_URI",
+      trimmed(env.OIDC_REDIRECT_URI) ?? appUrl + "/api/auth/callback",
+      isProduction
+    );
     oidc = {
       issuer,
       clientId,

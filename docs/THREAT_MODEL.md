@@ -39,13 +39,13 @@ Out of scope for this version: public-internet exposure, multi-user abuse, natio
 
 **Mitigations:**
 - Production requires OIDC; dev login is refused when `NODE_ENV=production`.
-- OIDC authorization code flow with PKCE, state, and nonce; ID token claims checked; email must match `ALLOWED_EMAIL`; unverified email is rejected.
+- OIDC authorization code flow with PKCE, state, and nonce; ID token claims checked; email must match `ALLOWED_EMAIL`; unverified email is rejected. Production requires HTTPS for the OIDC issuer and redirect URI.
 - Session tokens are 256-bit random values; only SHA-256 hashes are stored. Cookies are `HttpOnly`, `SameSite=Lax`, and `Secure` in production with the `__Host-` prefix.
 - Non-GET API requests require `x-requested-with: harbor` and an allowlisted Origin when the browser sends one. SameSite adds another barrier.
 - Session checks are server-side on every protected route; logout deletes the session.
 - Caddy terminates HTTPS with a locally trusted CA; public exposure is not part of the design.
 
-**Residual risk:** A compromised IdP, a stolen unlocked LAN device, or a user who approves a malicious login can defeat this. The OIDC flow has not yet been verified against a live Pocket ID deployment in this milestone.
+**Residual risk:** A compromised IdP, a stolen unlocked LAN device, or a user who approves a malicious login can defeat this. The OIDC flow passed an end-to-end mock IdP test (state, PKCE, nonce, signatures, allowlist, unverified-email rejection), but it has not yet been verified against a live Pocket ID deployment on the Debian host.
 
 ### 2. Bank credentials or provider tokens stolen
 

@@ -148,7 +148,16 @@ function stringClaim(claims: Record<string, unknown>, key: string): string | nul
 
 async function getOidcConfiguration(config: AppConfig): Promise<oidc.Configuration> {
   if (!config.oidc) throw new Error("OIDC is not configured");
-  return oidc.discovery(new URL(config.oidc.issuer), config.oidc.clientId, config.oidc.clientSecret);
+  // Production must use HTTPS for both discovery and token/JWKS calls. Local
+  // development and tests may point at a plain-HTTP IdP on the LAN.
+  const options = config.isProduction ? undefined : { execute: [oidc.allowInsecureRequests] };
+  return oidc.discovery(
+    new URL(config.oidc.issuer),
+    config.oidc.clientId,
+    config.oidc.clientSecret,
+    undefined,
+    options
+  );
 }
 
 export function registerAuthRoutes(app: FastifyInstance, db: Db, config: AppConfig): void {

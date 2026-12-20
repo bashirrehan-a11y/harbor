@@ -78,7 +78,7 @@ If the OIDC provider uses a private CA, the app container's Node process must tr
 
 ## 4. OIDC provider (Pocket ID recommended)
 
-Create a Pocket ID (or other OIDC) instance reachable at `OIDC_ISSUER` (for example `https://id.home.arpa`), with HTTPS certificates trusted by both the browser and the app container.
+Create a Pocket ID (or other OIDC) instance reachable at `OIDC_ISSUER` (for example `https://id.home.arpa`), with HTTPS certificates trusted by both the browser and the app container. Production configuration rejects non-HTTPS OIDC issuer or redirect URLs; plain HTTP is allowed only in non-production development/tests.
 
 - Create a confidential client for Harbor.
 - Redirect URI: `https://finance.home.arpa/api/auth/callback` (or the `OIDC_REDIRECT_URI` you set).

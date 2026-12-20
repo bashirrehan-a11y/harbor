@@ -143,7 +143,7 @@ No tool writes to the database, calls a provider API, accesses the network, or o
 
 ## Security architecture
 
-- **Authentication:** OIDC code + PKCE + state + nonce; email must match `ALLOWED_EMAIL`; `email_verified === false` is rejected. Opaque 256-bit session tokens are stored hashed; cookie is HttpOnly/SameSite=Lax and Secure in production (`__Host-` prefix).
+- **Authentication:** OIDC code + PKCE + state + nonce; email must match `ALLOWED_EMAIL`; `email_verified === false` is rejected. Production requires HTTPS OIDC issuer and redirect URLs; non-production builds may use a plain-HTTP local IdP. Opaque 256-bit session tokens are stored hashed; cookie is HttpOnly/SameSite=Lax and Secure in production (`__Host-` prefix). The flow is covered by an end-to-end mock IdP test; live Pocket ID remains unverified.
 - **CSRF:** non-GET `/api/` requests require `x-requested-with: harbor`; a present Origin must be allowlisted. SameSite=Lax adds another layer.
 - **Headers:** Helmet CSP `default-src 'self'`, script/img/frame restrictions, no inline scripts, HSTS when secure, Referrer-Policy, no-store for API responses.
 - **Rate limiting:** advisor message endpoint 20/minute; further auth rate limiting is planned.
@@ -160,7 +160,7 @@ No tool writes to the database, calls a provider API, accesses the network, or o
 - Plaid and SnapTrade code paths, encryption, worker, and UI are implemented and mock-tested, but none has been exercised against live provider credentials. Plaid OAuth institution resolution and Hosted Link behavior, SnapTrade's Fidelity portal, provider revocation, and live sync responses still need verification. Data coverage is intentionally limited: Plaid Liabilities and investment transactions are not requested; SnapTrade imports Fidelity investment accounts only, skipping deposit accounts, non-USD accounts, and derivative positions. Fidelity investment transactions are not synced. Accounts that disappear upstream are retained locally until an explicit disconnect/removal, while holdings are refreshed for current accounts on each successful sync.
 - Production advisor isolation is implemented and the advisor container receives only its required settings (LLM config, advisor DB URL/token, host/port, log level); provider credentials, the app DB URL, OIDC secrets, and the token encryption key are not passed to it. Compose blanks `LLM_API_KEY` in the API and worker environments, so only the advisor container receives it. The API and worker still load the rest of `.env.production`; the worker receives OIDC/token-encryption secrets it does not need, and splitting those remaining environments is pending.
 - Live model calls (official DeepSeek development API or a US-hosted OpenAI-compatible endpoint) have not been exercised against a real provider yet; the offline provider is covered end to end.
-- OIDC implementation has type/config coverage but no live IdP test.
+- OIDC is covered by config tests and an end-to-end mock IdP test (including PKCE, state, nonce, signature, allowlist, and unverified-email rejection), but no live Pocket ID test has been run.
 - Docker/Caddy stack and Debian deployment are prepared, not verified.
 - Browser-level checks were run manually (login, dashboard, accounts, modal, connections including mocked configured provider states, privacy, advisor, mobile widths); an automated browser test suite is not committed yet.
 - Database backups, encryption at rest, firewall rules, and restore drills are deployment-time tasks.

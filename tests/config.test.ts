@@ -155,6 +155,29 @@ test("production requires a separate, read-only advisor service", () => {
   assert.equal(config.advisorService.port, 8788);
 });
 
+test("OIDC endpoints must use HTTPS in production", () => {
+  const prod = {
+    NODE_ENV: "production",
+    APP_URL: "https://finance.home.arpa",
+    AUTH_MODE: "oidc",
+    ALLOWED_EMAIL: "owner@example.com",
+    OIDC_CLIENT_ID: "harbor",
+    OIDC_CLIENT_SECRET: "secret"
+  };
+  assert.throws(
+    () => loadConfig({ ...prod, OIDC_ISSUER: "http://id.example.com" }),
+    /OIDC_ISSUER must use https in production/
+  );
+  assert.throws(
+    () => loadConfig({
+      ...prod,
+      OIDC_ISSUER: "https://id.example.com",
+      OIDC_REDIRECT_URI: "http://finance.home.arpa/api/auth/callback"
+    }),
+    /OIDC_REDIRECT_URI must use https in production/
+  );
+});
+
 test("official DeepSeek in development requires an explicit opt-in", () => {
   const env = { ...base, LLM_PROVIDER: "deepseek", LLM_API_KEY: "sk-test" };
   assert.throws(() => loadConfig(env), /ALLOW_OFFICIAL_DEEPSEEK_API=true/);

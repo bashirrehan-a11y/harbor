@@ -19,7 +19,7 @@ See [docs/READ_ONLY.md](docs/READ_ONLY.md), [docs/THREAT_MODEL.md](docs/THREAT_M
 
 ## Current mitigations
 
-- OIDC authorization code flow with PKCE/state/nonce and an allowlisted email; opaque hashed sessions; HttpOnly/Secure/SameSite cookies.
+- OIDC authorization code flow with PKCE/state/nonce and an allowlisted email; production requires HTTPS OIDC endpoints; opaque hashed sessions; HttpOnly/Secure/SameSite cookies. The flow is covered by a signed mock IdP test, including allowlist and unverified-email rejection.
 - CSRF header + origin check; CSP/security headers; no-store API responses; body limits; advisor message rate limit.
 - Parameterized SQL; fixed read-only advisor tools; masked account display; no-store API responses.
 - Live LLM consent; production provider guard against the official DeepSeek API.

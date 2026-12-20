@@ -12,7 +12,7 @@
     "build:web": "vite build --config web/vite.config.ts",
     "start": "node src/server/index.ts",
     "seed:demo": "node src/server/seedCli.ts",
-    "test": "node --test --test-isolation=none tests/analytics.test.ts tests/csv.test.ts tests/advisor.test.ts tests/advisor-service.test.ts tests/advisor-role.test.ts tests/config.test.ts tests/api.test.ts tests/secrets.test.ts tests/plaid.test.ts tests/snaptrade.test.ts",
+    "test": "node --test --test-isolation=none tests/analytics.test.ts tests/csv.test.ts tests/advisor.test.ts tests/advisor-service.test.ts tests/advisor-role.test.ts tests/oidc.test.ts tests/config.test.ts tests/api.test.ts tests/secrets.test.ts tests/plaid.test.ts tests/snaptrade.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit",
     "check": "npm run typecheck && npm run test && npm run build:web",
     "worker": "node src/worker/index.ts"
